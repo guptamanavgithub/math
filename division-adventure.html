@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Division Adventure</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:#f4f7ff;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:15px}
+.card{width:100%;max-width:500px;background:#fff;border-radius:24px;padding:20px;box-shadow:0 8px 25px rgba(0,0,0,.15)}
+.hidden{display:none}
+h1{text-align:center;color:#4a56e2;margin-bottom:10px}
+.subtitle{text-align:center;color:#666;margin-bottom:20px}
+.section-title{font-weight:bold;margin-bottom:10px;margin-top:18px}
+.option-btn{width:100%;border:none;background:#eef1ff;padding:15px;margin-bottom:10px;border-radius:12px;font-size:16px;cursor:pointer}
+.selected{background:#4a56e2;color:white}
+.primary-btn{width:100%;border:none;background:#4a56e2;color:white;padding:16px;border-radius:12px;font-size:18px;cursor:pointer;margin-top:15px}
+.small-btn{border:none;background:#eef1ff;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:bold}
+.topbar{display:flex;justify-content:space-between;margin-bottom:15px}
+.stats{display:flex;justify-content:space-between;margin-bottom:15px;font-weight:bold}
+.progress{width:100%;height:14px;background:#ededed;border-radius:10px;overflow:hidden;margin:15px 0}
+.fill{height:100%;width:0%;background:#4a56e2}
+.question{text-align:center;font-size:42px;margin:25px 0;color:#222}
+#answer{width:100%;padding:18px;text-align:center;font-size:30px;border:2px solid #ddd;border-radius:14px;margin-bottom:10px}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.keypad button{border:none;border-radius:16px;padding:20px;font-size:24px;background:#eef1ff;cursor:pointer}
+.keypad button:active{transform:scale(.95)}
+.feedback{text-align:center;margin-top:15px;font-size:22px;font-weight:bold;min-height:30px}
+.correct{color:green}
+.wrong{color:#d60000}
+.result{text-align:center}
+.result h2{color:#4a56e2;margin-bottom:15px}
+.result p{margin-bottom:12px;font-size:18px}
+.stars{font-size:34px;margin-bottom:20px}
+#confettiCanvas{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="confettiCanvas"></canvas>
+<div class="card">
+<div id="homeScreen">
+<h1>🏆 Division Adventure</h1>
+<p class="subtitle">Practice division and become a Math Hero!</p>
+<div class="section-title">Difficulty</div>
+<button class="option-btn selected diffBtn" data-level="easy">Easy</button>
+<button class="option-btn diffBtn" data-level="medium">Medium</button>
+<button class="option-btn diffBtn" data-level="hard">Hard</button>
+<div class="section-title">Game Length</div>
+<button class="option-btn selected lenBtn" data-length="10">10 Questions</button>
+<button class="option-btn lenBtn" data-length="20">20 Questions</button>
+<button class="option-btn lenBtn" data-length="0">Unlimited</button>
+<button class="primary-btn" onclick="startGame()">🚀 Start Adventure</button>
+</div>
+<div id="gameScreen" class="hidden">
+<div class="topbar">
+<button class="small-btn" onclick="goHome()">🏠 Exit</button>
+<button class="small-btn" id="soundBtn" onclick="toggleSound()">🔊 Sound</button>
+</div>
+<div class="stats">
+<span>⭐ <span id="score">0</span></span>
+<span>🔥 <span id="streak">0</span></span>
+<span>🏆 <span id="best">0</span></span>
+</div>
+<div id="questionCounter">Question 1 of 10</div>
+<div class="progress"><div class="fill" id="progressFill"></div></div>
+<div class="question" id="question">24 ÷ 6</div>
+<input id="answer" readonly placeholder="Tap numbers">
+<div class="keypad">
+<button onclick="addDigit(1)">1</button><button onclick="addDigit(2)">2</button><button onclick="addDigit(3)">3</button>
+<button onclick="addDigit(4)">4</button><button onclick="addDigit(5)">5</button><button onclick="addDigit(6)">6</button>
+<button onclick="addDigit(7)">7</button><button onclick="addDigit(8)">8</button><button onclick="addDigit(9)">9</button>
+<button onclick="backspace()">⌫</button><button onclick="addDigit(0)">0</button><button onclick="checkAnswer()">✅</button>
+</div>
+<div id="feedback" class="feedback"></div>
+</div>
+<div id="resultScreen" class="hidden result">
+<h2>🎉 Great Job!</h2>
+<div class="stars">⭐⭐⭐⭐⭐</div>
+<p>Score: <span id="finalScore"></span></p>
+<p>Accuracy: <span id="accuracy"></span>%</p>
+<p>Best Streak: <span id="finalBest"></span></p>
+<button class="primary-btn" onclick="restart()">🔄 Play Again</button>
+</div>
+</div>
+<script>
+let difficulty="easy";
+let totalQuestions=10;
+let currentQuestion=1;
+let score=0;
+let streak=0;
+let bestStreak=0;
+let correctAnswer=0;
+let soundEnabled=true;
+document.querySelectorAll(".diffBtn").forEach(btn=>{
+  btn.onclick=()=>{
+    document.querySelectorAll(".diffBtn").forEach(b=>b.classList.remove("selected"));
+    btn.classList.add("selected");
+    difficulty=btn.dataset.level;
+  };
+});
+document.querySelectorAll(".lenBtn").forEach(btn=>{
+  btn.onclick=()=>{
+    document.querySelectorAll(".lenBtn").forEach(b=>b.classList.remove("selected"));
+    btn.classList.add("selected");
+    totalQuestions=parseInt(btn.dataset.length);
+  };
+});
+function startGame(){
+  score=0;
+  streak=0;
+  bestStreak=0;
+  currentQuestion=1;
+  updateStats();
+  document.getElementById("homeScreen").classList.add("hidden");
+  document.getElementById("gameScreen").classList.remove("hidden");
+  generateQuestion();
+}
+function generateQuestion(){
+  let dividend;
+  let divisor;
+  if(difficulty=== "easy"){
+    divisor=random(2,10);
+    correctAnswer=random(1,10);
+  }
+  if(difficulty=== "medium"){
+    divisor=random(2,12);
+    correctAnswer=random(10,25);
+  }
+  if(difficulty=== "hard"){
+    divisor=random(2,12);
+    correctAnswer=random(25,80);
+  }
+  dividend=divisor*correctAnswer;
+  document.getElementById("question").textContent=dividend+" ÷ "+divisor;
+  document.getElementById("answer").value="";
+  document.getElementById("feedback").innerHTML="";
+  if(totalQuestions===0){
+    document.getElementById("questionCounter").innerHTML="Unlimited Practice";
+  }else{
+    document.getElementById("questionCounter").innerHTML="Question "+currentQuestion+" of "+totalQuestions;
+  }
+  updateProgress();
+}
+function addDigit(d){document.getElementById("answer").value+=d}
+function backspace(){let a=document.getElementById("answer");a.value=a.value.slice(0,-1)}
+function checkAnswer(){
+  let answer=Number(document.getElementById("answer").value);
+  if(document.getElementById("answer").value==="")return;
+  let feedback=document.getElementById("feedback");
+  if(answer===correctAnswer){
+    score++;
+    streak++;
+    if(streak>bestStreak)bestStreak=streak;
+    feedback.className="feedback correct";
+    feedback.innerHTML="✅ Awesome!";
+    playSuccessSound();
+    launchConfetti();
+  }else{
+    streak=0;
+    feedback.className="feedback wrong";
+    feedback.innerHTML="❌ Answer: "+correctAnswer;
+    playFailSound();
+  }
+  updateStats();
+  setTimeout(()=>{
+    currentQuestion++;
+    if(totalQuestions!==0&&currentQuestion>totalQuestions){showResults();return}
+    generateQuestion();
+  },1200);
+}
+function updateStats(){
+  document.getElementById("score").innerHTML=score;
+  document.getElementById("streak").innerHTML=streak;
+  document.getElementById("best").innerHTML=bestStreak;
+}
+function updateProgress(){
+  if(totalQuestions===0){document.getElementById("progressFill").style.width="100%";return}
+  let pct=((currentQuestion-1)/totalQuestions)*100;
+  document.getElementById("progressFill").style.width=pct+"%";
+}
+function showResults(){
+  document.getElementById("gameScreen").classList.add("hidden");
+  document.getElementById("resultScreen").classList.remove("hidden");
+  let accuracy=Math.round((score/totalQuestions)*100);
+  document.getElementById("finalScore").innerHTML=score+" / "+totalQuestions;
+  document.getElementById("accuracy").innerHTML=accuracy;
+  document.getElementById("finalBest").innerHTML=bestStreak;
+}
+function restart(){
+  document.getElementById("resultScreen").classList.add("hidden");
+  document.getElementById("homeScreen").classList.remove("hidden");
+}
+function goHome(){
+  if(confirm("Return to Home Screen?")){
+    document.getElementById("gameScreen").classList.add("hidden");
+    document.getElementById("resultScreen").classList.add("hidden");
+    document.getElementById("homeScreen").classList.remove("hidden");
+  }
+}
+function toggleSound(){
+  soundEnabled=!soundEnabled;
+  document.getElementById("soundBtn").innerHTML=soundEnabled?"🔊 Sound":"🔇 Muted";
+}
+function playSuccessSound(){
+  if(!soundEnabled)return;
+  let ctx=new(window.AudioContext||window.webkitAudioContext)();
+  let osc=ctx.createOscillator();
+  osc.type="triangle";
+  osc.frequency.value=600;
+  osc.connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime+.12);
+}
+function playFailSound(){
+  if(!soundEnabled)return;
+  let ctx=new(window.AudioContext||window.webkitAudioContext)();
+  let osc=ctx.createOscillator();
+  osc.type="sawtooth";
+  osc.frequency.value=180;
+  osc.connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime+.2);
+}
+function launchConfetti(){
+  const canvas=document.getElementById("confettiCanvas");
+  const ctx=canvas.getContext("2d");
+  canvas.width=window.innerWidth;
+  canvas.height=window.innerHeight;
+  const particles=[];
+  for(let i=0;i<100;i++){
+    particles.push({x:Math.random()*canvas.width,y:-20,size:Math.random()*8+4,speed:Math.random()*5+2,color:`hsl(${Math.random()*360},100%,50%)`});
+  }
+  let frame=0;
+  const timer=setInterval(()=>{
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    particles.forEach(p=>{p.y+=p.speed;ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,p.size,p.size)});
+    frame++;
+    if(frame>70){clearInterval(timer);ctx.clearRect(0,0,canvas.width,canvas.height)}
+  },16);
+}
+function random(min,max){return Math.floor(Math.random()*(max-min+1))+min}
+</script>
+</body>
+</html>
